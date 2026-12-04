@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">System Optimization SHO</string>
+    <string name="accessibility_description">SHO manual accessibility swipe control. Gestures are triggered only by the user.</string>
+</resources>

@@ -1,0 +1,5 @@
+- Revoke API keys previously exposed in the uploaded Python file.
+- Never commit provider keys or GitHub tokens.
+- Keystore encryption protects keys at rest, not on a rooted/compromised device.
+- Use a fine-grained GitHub token limited to the intended repository.
+- Review generated code before committing or pushing.
