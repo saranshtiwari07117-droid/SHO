@@ -19,10 +19,11 @@ import kotlin.math.abs
 class FloatingButtonService : Service() {
     companion object { const val ACTION_REFRESH_BUTTON = "com.neural.trigger.sho.REFRESH_FLOATING_BUTTON" }
     private val refreshReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) { applyButtonAppearance() }
+        override fun onReceive(context: Context?, intent: Intent?) { applyButtonAppearance(); navigationPanelController?.refresh() }
     }
     private lateinit var wm: WindowManager
     private var v: TextView? = null
+    private var navigationPanelController: NavigationPanelController? = null
     private lateinit var lp: WindowManager.LayoutParams
     private var downX=0f; private var downY=0f; private var originX=0; private var originY=0; private var dragged=false; private var locked=false; private var longPress=false
     override fun onCreate() {
@@ -32,6 +33,8 @@ class FloatingButtonService : Service() {
         if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("sho_overlay","SHO Floating Button",NotificationManager.IMPORTANCE_LOW))
         startForeground(30, Notification.Builder(this,"sho_overlay").setContentTitle("System Optimization SHO").setContentText("Floating control active").setSmallIcon(android.R.drawable.ic_menu_view).build())
         wm=getSystemService(WINDOW_SERVICE) as WindowManager
+        navigationPanelController = NavigationPanelController(this)
+        navigationPanelController?.refresh()
         val size=(56*resources.displayMetrics.density).toInt()
         val pos=getSharedPreferences("sho_overlay",0)
         locked=pos.getBoolean("locked",false)
@@ -92,6 +95,8 @@ class FloatingButtonService : Service() {
     }
     override fun onDestroy() {
         runCatching { unregisterReceiver(refreshReceiver) }
+        navigationPanelController?.hide()
+        navigationPanelController = null
         v?.let { runCatching { wm.removeView(it) } }
         v=null
         super.onDestroy()

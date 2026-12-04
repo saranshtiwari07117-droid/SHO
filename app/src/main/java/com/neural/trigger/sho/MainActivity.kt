@@ -508,6 +508,28 @@ private fun slotSummary(i:SlotInfo):String {
     var msg by remember { mutableStateOf("") }
     var colorMagic by remember { mutableStateOf(ColorMagicPrefs.enabled(ctx)) }
     var selectedColor by remember { mutableIntStateOf(ColorMagicPrefs.color(ctx)) }
+    // SHO_THREE_FEATURES_PATCH
+    val navPrefs = remember { ctx.getSharedPreferences("sho_navigation_panel", 0) }
+    var navEnabled by remember { mutableStateOf(navPrefs.getBoolean("enabled", false)) }
+    val gesturePrefs = remember { ctx.getSharedPreferences("sho_gesture_optimizer", 0) }
+    var gestureProfile by remember { mutableStateOf(com.neural.trigger.sho.access.GestureOptimizer.profile(ctx)) }
+    var gestureMotion by remember { mutableStateOf(com.neural.trigger.sho.access.GestureOptimizer.motion(ctx)) }
+    var scanReport by remember { mutableStateOf("No image scanned yet.") }
+    val scanImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scanReport = runCatching {
+                val bitmap = ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                    ?: error("Image could not be opened")
+                try {
+                    val report = com.neural.trigger.sho.custom.PixelAccessibilityScanner.scan(bitmap)
+                    "Scanned ${report.width}×${report.height}; ${report.scannedPixels} pixels.\n" +
+                        if (report.detections.isEmpty()) "No matching regions found." else report.detections.take(8).joinToString("\n") {
+                            "Score ${it.score}% • ${it.pixels}px • [${it.left},${it.top}]–[${it.right},${it.bottom}]"
+                        }
+                } finally { bitmap.recycle() }
+            }.getOrElse { "Scan failed: ${it.message}" }
+        }
+    }
     val colorOptions = listOf(
         "Blue" to 0xFF2A66DC.toInt(),
         "Green" to 0xFF19A974.toInt(),
@@ -578,6 +600,40 @@ private fun slotSummary(i:SlotInfo):String {
                     }
                 }
                 Text("Selected: ${colorOptions.firstOrNull { it.second==selectedColor }?.first ?: "Custom"}",color=muted,fontSize=12.sp)
+            }
+        }
+        Card(colors=CardDefaults.cardColors(containerColor=card)) {
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Text("Custom Navigation Panel",color=Color.White,fontWeight=FontWeight.Bold)
+                Text("Separate draggable Back / Home / Recent / Notifications panel. Accessibility Service and overlay permission are required.",color=muted,fontSize=12.sp)
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("Enable navigation panel",color=Color.White,modifier=Modifier.weight(1f))
+                    Switch(checked=navEnabled,onCheckedChange={ enabled ->
+                        navEnabled=enabled; navPrefs.edit().putBoolean("enabled",enabled).apply(); refreshOverlay()
+                        if(enabled && !Settings.canDrawOverlays(ctx)) {
+                            ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:${ctx.packageName}")))
+                            msg="Allow overlay permission, then restart Floating Button."
+                        }
+                    })
+                }
+                Text("Panel appears with the Floating Button service. Drag its title to move it.",color=muted,fontSize=11.sp)
+            }
+        }
+        Card(colors=CardDefaults.cardColors(containerColor=card)) {
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Text("Gesture Optimizer Profiles",color=Color.White,fontWeight=FontWeight.Bold)
+                Text("Profiles change the duration of SHO's manual swipe only; they do not automate touch or change Android system sensitivity.",color=muted,fontSize=12.sp)
+                OutlinedTextField(gestureProfile,{ value -> gestureProfile=value.uppercase(); com.neural.trigger.sho.access.GestureOptimizer.setProfile(ctx,gestureProfile) },modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Profile: A1 / B0 / B1 / B2 / B4 / C4 / S0")})
+                OutlinedTextField(gestureMotion,{ value -> gestureMotion=value.uppercase(); com.neural.trigger.sho.access.GestureOptimizer.setMotion(ctx,gestureMotion) },modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Motion: STATIC / SLOW / MEDIUM / FAST / APPROACH / RETREAT / LOW / FLAT / PEAK")})
+                Text("Active: $gestureProfile • $gestureMotion • ${com.neural.trigger.sho.access.GestureOptimizer.durationMs(ctx)} ms",color=muted,fontSize=12.sp)
+            }
+        }
+        Card(colors=CardDefaults.cardColors(containerColor=card)) {
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+                Text("Pixel Accessibility Scanner",color=Color.White,fontWeight=FontWeight.Bold)
+                Text("Choose an image or screenshot manually. The scanner analyses that image only; it does not watch or capture the live screen.",color=muted,fontSize=12.sp)
+                Button(onClick={scanImage.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text("Choose image and scan")}
+                Text(scanReport,color=muted,fontSize=11.sp)
             }
         }
         Text(msg,color=muted)

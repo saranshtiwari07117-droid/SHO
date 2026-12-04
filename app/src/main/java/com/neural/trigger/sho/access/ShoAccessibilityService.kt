@@ -26,7 +26,7 @@ class ShoAccessibilityService : AccessibilityService() {
             else -> floatArrayOf(cx,cy+d/2,cx,cy-d/2)
         }
         val path = Path().apply { moveTo(pts[0],pts[1]); lineTo(pts[2],pts[3]) }
-        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,350)).build()
+        val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,GestureOptimizer.durationMs(this))).build()
         return dispatchGesture(g,null,null)
     }
 }
